@@ -1523,7 +1523,7 @@
     <string name="album_already_exists">Album already exists</string>
     <string name="album_picker_toolbar_title">Pick album</string>
     <string name="media_picker_toolbar_title">Pick media files</string>
-    <string name="empty_albums_title">Create Albums for your Photos</string>
+    <string name="empty_albums_title">Create albums for your photos</string>
     <string name="empty_albums_message">You can organize all your photos in as many albums as you like. You haven\'t created an album yet.</string>
     <string name="add_to_album">Add to Album</string>
     <string name="album_file_added_message">File added successfully</string>
