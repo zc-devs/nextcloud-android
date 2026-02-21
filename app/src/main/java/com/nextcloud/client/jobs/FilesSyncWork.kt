@@ -191,11 +191,11 @@ class FilesSyncWork(
         } else {
 
             val calculatedScanInterval = FilesSyncHelper.calculateScanInterval(syncedFolder, connectivityService, powerManagementService)
-            val totalScanInterval = (syncedFolder.lastScanTimestampMs + calculatedScanInterval)
-            val passedScanInterval = totalScanInterval <= currentTime
+            val nextScanTime = (syncedFolder.lastScanTimestampMs + calculatedScanInterval)
+            val passedScanInterval = nextScanTime <= currentTime
 
             Log_OC.d(TAG, "AutoUpload calculatedScanInterval: $calculatedScanInterval")
-            Log_OC.d(TAG, "AutoUpload totalScanInterval: $totalScanInterval")
+            Log_OC.d(TAG, "AutoUpload nextScanTime: $nextScanTime")
             Log_OC.d(TAG, "AutoUpload passedScanInterval: $passedScanInterval")
 
             if (!passedScanInterval && changedFiles.isNullOrEmpty() && !overridePowerSaving) {
