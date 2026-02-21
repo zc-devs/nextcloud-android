@@ -176,24 +176,35 @@ class FilesSyncWork(
             return true
         }
 
-        val calculatedScanInterval =
-            FilesSyncHelper.calculateScanInterval(syncedFolder, connectivityService, powerManagementService)
-        val totalScanInterval = (syncedFolder.lastScanTimestampMs + calculatedScanInterval)
         val currentTime = System.currentTimeMillis()
-        val passedScanInterval = totalScanInterval <= currentTime
-
         Log_OC.d(TAG, "AutoUpload lastScanTimestampMs: " + syncedFolder.lastScanTimestampMs)
-        Log_OC.d(TAG, "AutoUpload calculatedScanInterval: $calculatedScanInterval")
-        Log_OC.d(TAG, "AutoUpload totalScanInterval: $totalScanInterval")
         Log_OC.d(TAG, "AutoUpload currentTime: $currentTime")
-        Log_OC.d(TAG, "AutoUpload passedScanInterval: $passedScanInterval")
 
-        if (!passedScanInterval && changedFiles.isNullOrEmpty() && !overridePowerSaving) {
-            Log_OC.w(
-                TAG,
-                "AutoUpload skipped since started before scan interval and nothing todo: " + syncedFolder.localPath
-            )
-            return true
+        if (isImmediateSync()) {
+            if (changedFiles.isNullOrEmpty() && !overridePowerSaving) {
+                Log_OC.w(
+                    TAG,
+                    "AutoUpload skipped since nothing todo: " + syncedFolder.localPath
+                )
+                return true
+            }
+        } else {
+
+            val calculatedScanInterval = FilesSyncHelper.calculateScanInterval(syncedFolder, connectivityService, powerManagementService)
+            val totalScanInterval = (syncedFolder.lastScanTimestampMs + calculatedScanInterval)
+            val passedScanInterval = totalScanInterval <= currentTime
+
+            Log_OC.d(TAG, "AutoUpload calculatedScanInterval: $calculatedScanInterval")
+            Log_OC.d(TAG, "AutoUpload totalScanInterval: $totalScanInterval")
+            Log_OC.d(TAG, "AutoUpload passedScanInterval: $passedScanInterval")
+
+            if (!passedScanInterval && changedFiles.isNullOrEmpty() && !overridePowerSaving) {
+                Log_OC.w(
+                    TAG,
+                    "AutoUpload skipped since started before scan interval and nothing todo: " + syncedFolder.localPath
+                )
+                return true
+            }
         }
 
         if (syncedFolder.isChargingOnly &&
@@ -208,6 +219,11 @@ class FilesSyncWork(
         }
 
         return false
+    }
+
+    private fun isImmediateSync(): Boolean {
+        val immediateFilesSyncJobNameTag = BackgroundJobManagerImpl.formatNameTag(BackgroundJobManagerImpl.JOB_IMMEDIATE_FILES_SYNC)
+        return tags.any { it.startsWith(immediateFilesSyncJobNameTag) }
     }
 
     @Suppress("MagicNumber")
