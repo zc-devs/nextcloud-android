@@ -64,6 +64,8 @@ class FilesSyncWork(
 
     private lateinit var syncedFolder: SyncedFolder
 
+    private var manualSync: Boolean = false
+
     @Suppress("MagicNumber", "ReturnCount")
     override fun doWork(): Result {
         val syncFolderId = inputData.getLong(SYNCED_FOLDER_ID, -1)
@@ -84,6 +86,8 @@ class FilesSyncWork(
             Log_OC.w(TAG, "AutoUpload skipped since syncedFolder ($syncFolderId) is not enabled!")
             return logEndOfWorker(syncFolderId)
         }
+
+        setManualSync()
 
         // Always first try to schedule uploads to make sure files are uploaded even if worker was killed to early
         uploadFilesFromFolder(
@@ -152,6 +156,10 @@ class FilesSyncWork(
         return true
     }
 
+    private fun setManualSync() {
+        manualSync = isImmediateSync() && inputData.getBoolean(OVERRIDE_POWER_SAVING, false)
+    }
+
     @Suppress("ReturnCount")
     private fun canExitEarly(changedFiles: Array<String>?, syncedFolderID: Long): Boolean {
         if (syncedFolderID < 0) {
@@ -165,21 +173,19 @@ class FilesSyncWork(
             return true
         }
 
-        val overridePowerSaving = inputData.getBoolean(OVERRIDE_POWER_SAVING, false)
-
         if (!connectivityService.isConnected() || connectivityService.isInternetWalled()) {
             Log_OC.w(TAG, "AutoUpload skipped since phone is not connected or internet is walled: " + syncedFolder.localPath)
             return true
         }
 
-        if (isImmediateSync()) {
+        if (manualSync) {
             return false
         }
 
-        // Conditions below are for scheduled sync only
+        // Conditions below are for scheduled or startup immediate syncs only
 
         // if we are in power save mode better to postpone scan and upload
-        if ((powerManagementService.isPowerSavingEnabled && !overridePowerSaving)) {
+        if ((powerManagementService.isPowerSavingEnabled)) {
             Log_OC.w(TAG, "AutoUpload skipped powerSaving is enabled!")
             return true
         }
@@ -195,8 +201,7 @@ class FilesSyncWork(
         }
 
         // com.nextcloud.client.jobs.FilesSyncWork.collectChangedFiles
-        // there is no changed files from content observer,
-        // therefore we have to scan every file in synced folder for changes and update (potentially needs a long time)
+        // there is no changed files from content observer, therefore we have to scan every file in synced folder
         if (changedFiles.isNullOrEmpty()) {
             val currentTime = System.currentTimeMillis()
             Log_OC.d(TAG, "AutoUpload currentTime: $currentTime")
@@ -211,7 +216,7 @@ class FilesSyncWork(
             Log_OC.d(TAG, "AutoUpload nextScanTime: $nextScanTime")
             Log_OC.d(TAG, "AutoUpload passedScanInterval: $passedScanInterval")
 
-            if (!passedScanInterval && !overridePowerSaving) {
+            if (!passedScanInterval) {
                 Log_OC.w(TAG, "AutoUpload skipped since started before scan interval and nothing todo: " + syncedFolder.localPath)
                 return true
             }
