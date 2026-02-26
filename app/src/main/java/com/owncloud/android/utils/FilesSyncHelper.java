@@ -355,29 +355,31 @@ public final class FilesSyncHelper {
         }
     }
 
-    public static long calculateScanInterval(
-        SyncedFolder syncedFolder,
-        ConnectivityService connectivityService,
-        PowerManagementService powerManagementService
-                                            ) {
+    /**
+     * Calculate folder full scan interval from battery level
+     *
+     * When there is no changed files from content observer,
+     * we have to scan every file in synced folder for changes, which potentially needs a long time.
+     *
+     * In order to reduce the load on a phone, we skip scan / upload as often as lower a battery level.
+     *
+     * @see com.nextcloud.client.jobs.FilesSyncWork#collectChangedFiles()
+     *
+     * @param powerManagementService power management service
+     * @return folder full scan interval
+     */
+    public static long calculateFullScanInterval(PowerManagementService powerManagementService) {
         long defaultInterval = BackgroundJobManagerImpl.DEFAULT_PERIODIC_JOB_INTERVAL_MINUTES * 1000 * 60;
-        if (!connectivityService.isConnected() || connectivityService.isInternetWalled()) {
+
+        if (powerManagementService.getBattery().getLevel() < 80) {
             return defaultInterval * 2;
         }
 
-        if ((syncedFolder.isWifiOnly() && !connectivityService.getConnectivity().isWifi())) {
+        if (powerManagementService.getBattery().getLevel() < 50) {
             return defaultInterval * 4;
         }
 
-        if (powerManagementService.getBattery().getLevel() < 80){
-            return defaultInterval * 2;
-        }
-
-        if (powerManagementService.getBattery().getLevel() < 50){
-            return defaultInterval * 4;
-        }
-
-        if (powerManagementService.getBattery().getLevel() < 20){
+        if (powerManagementService.getBattery().getLevel() < 20) {
             return defaultInterval * 8;
         }
 

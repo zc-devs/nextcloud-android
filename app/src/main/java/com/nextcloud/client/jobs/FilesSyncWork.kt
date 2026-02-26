@@ -108,11 +108,7 @@ class FilesSyncWork(
         }
 
         // Get changed files from ContentObserverWork (only images and videos) or by scanning filesystem
-        Log_OC.d(
-            TAG,
-            "AutoUpload (${syncedFolder.remotePath}) changed files from observer: " +
-                changedFiles.contentToString()
-        )
+        Log_OC.d(TAG, "AutoUpload (${syncedFolder.remotePath}) changed files from observer: " + changedFiles.contentToString())
         collectChangedFiles(changedFiles)
         Log_OC.d(TAG, "AutoUpload (${syncedFolder.remotePath}) finished checking files.")
 
@@ -158,39 +154,56 @@ class FilesSyncWork(
 
     @Suppress("ReturnCount")
     private fun canExitEarly(changedFiles: Array<String>?, syncedFolderID: Long): Boolean {
-        // If we are in power save mode better to postpone scan and upload
-        val overridePowerSaving = inputData.getBoolean(OVERRIDE_POWER_SAVING, false)
-        if ((powerManagementService.isPowerSavingEnabled && !overridePowerSaving)) {
-            Log_OC.w(TAG, "AutoUpload skipped powerSaving is enabled!")
-            return true
-        }
-
         if (syncedFolderID < 0) {
             Log_OC.w(TAG, "AutoUpload skipped no valid syncedFolderID provided")
             return true
         }
 
-        // or sync worker already running
+        // sync worker already running
         if (backgroundJobManager.bothFilesSyncJobsRunning(syncedFolderID)) {
             Log_OC.w(TAG, "AutoUpload skipped another worker instance is running for $syncedFolderID")
             return true
         }
 
-        val currentTime = System.currentTimeMillis()
-        Log_OC.d(TAG, "AutoUpload lastScanTimestampMs: " + syncedFolder.lastScanTimestampMs)
-        Log_OC.d(TAG, "AutoUpload currentTime: $currentTime")
+        val overridePowerSaving = inputData.getBoolean(OVERRIDE_POWER_SAVING, false)
+
+        if (!connectivityService.isConnected() || connectivityService.isInternetWalled()) {
+            Log_OC.w(TAG, "AutoUpload skipped since phone is not connected or internet is walled: " + syncedFolder.localPath)
+            return true
+        }
 
         if (isImmediateSync()) {
-            if (changedFiles.isNullOrEmpty() && !overridePowerSaving) {
-                Log_OC.w(
-                    TAG,
-                    "AutoUpload skipped since nothing todo: " + syncedFolder.localPath
-                )
-                return true
-            }
-        } else {
+            return false
+        }
 
-            val calculatedScanInterval = FilesSyncHelper.calculateScanInterval(syncedFolder, connectivityService, powerManagementService)
+        // Conditions below are for scheduled sync only
+
+        // if we are in power save mode better to postpone scan and upload
+        if ((powerManagementService.isPowerSavingEnabled && !overridePowerSaving)) {
+            Log_OC.w(TAG, "AutoUpload skipped powerSaving is enabled!")
+            return true
+        }
+
+        if (syncedFolder.isChargingOnly && !powerManagementService.battery.isCharging && !powerManagementService.battery.isFull) {
+            Log_OC.w(TAG, "AutoUpload skipped since phone is not charging and not full: " + syncedFolder.localPath)
+            return true
+        }
+
+        if (syncedFolder.isWifiOnly && !connectivityService.getConnectivity().isWifi) {
+            Log_OC.w(TAG, "AutoUpload skipped since phone is not on Wi-Fi: " + syncedFolder.localPath)
+            return true
+        }
+
+        // com.nextcloud.client.jobs.FilesSyncWork.collectChangedFiles
+        // there is no changed files from content observer,
+        // therefore we have to scan every file in synced folder for changes and update (potentially needs a long time)
+        if (changedFiles.isNullOrEmpty()) {
+            val currentTime = System.currentTimeMillis()
+            Log_OC.d(TAG, "AutoUpload currentTime: $currentTime")
+            Log_OC.d(TAG, "AutoUpload lastScanTimestampMs: " + syncedFolder.lastScanTimestampMs)
+
+            // so we try to reduce load depending on a battery level
+            val calculatedScanInterval = FilesSyncHelper.calculateFullScanInterval(powerManagementService)
             val nextScanTime = (syncedFolder.lastScanTimestampMs + calculatedScanInterval)
             val passedScanInterval = nextScanTime <= currentTime
 
@@ -198,24 +211,10 @@ class FilesSyncWork(
             Log_OC.d(TAG, "AutoUpload nextScanTime: $nextScanTime")
             Log_OC.d(TAG, "AutoUpload passedScanInterval: $passedScanInterval")
 
-            if (!passedScanInterval && changedFiles.isNullOrEmpty() && !overridePowerSaving) {
-                Log_OC.w(
-                    TAG,
-                    "AutoUpload skipped since started before scan interval and nothing todo: " + syncedFolder.localPath
-                )
+            if (!passedScanInterval && !overridePowerSaving) {
+                Log_OC.w(TAG, "AutoUpload skipped since started before scan interval and nothing todo: " + syncedFolder.localPath)
                 return true
             }
-        }
-
-        if (syncedFolder.isChargingOnly &&
-            !powerManagementService.battery.isCharging &&
-            !powerManagementService.battery.isFull
-        ) {
-            Log_OC.w(
-                TAG,
-                "AutoUpload skipped since phone is not charging: " + syncedFolder.localPath
-            )
-            return true
         }
 
         return false
