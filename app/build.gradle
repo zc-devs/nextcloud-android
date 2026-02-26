@@ -188,9 +188,9 @@ android {
             }
 
             versionDev {
-                applicationId "com.nextcloud.android.beta"
+                applicationId "com.nextcloud.android.zc.beta"
                 dimension "default"
-                versionCode 20260226
+                versionCode 20260227
                 versionName "3.34.1-dev2"
             }
 
