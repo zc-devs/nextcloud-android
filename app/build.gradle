@@ -77,8 +77,8 @@ configurations.configureEach {
 // semantic versioning for version code
 def versionMajor = 3
 def versionMinor = 34
-def versionPatch = 1
-def versionBuild = 90 // 0-50=Alpha / 51-98=RC / 90-99=stable
+def versionPatch = 2
+def versionBuild = 52 // 0-50=Alpha / 51-98=RC / 90-99=stable
 
 
 def ndkEnv = new HashMap<String, String>()
@@ -173,7 +173,7 @@ android {
         productFlavors {
             // used for f-droid
             generic {
-                applicationId "com.nextcloud.client"
+                applicationId "com.nextcloud.client.zc"
                 dimension "default"
             }
 
@@ -190,8 +190,8 @@ android {
             versionDev {
                 applicationId "com.nextcloud.android.zc.beta"
                 dimension "default"
-                versionCode 20260227
-                versionName "3.34.1-dev2"
+                versionCode 20260228
+                versionName "20260228"
             }
 
             qa {
